@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Build the GitHub activity panels from last year's contributions.
-
-- assets/sections/activity.svg: contribution heatmap and three figures.
-- assets/sections/insights.svg: activity overview (four axes, like GitHub's own chart) on the
-  left and weekly rhythm (contributions by weekday) on the right.
+"""Build assets/sections/activity.svg, one card with three charts from last year's contributions:
+a contribution heatmap with three figures, then the activity overview (four axes, like GitHub's
+own chart) on the left and the weekly rhythm (contributions by weekday) on the right.
 
 Data comes from the GitHub GraphQL API, so a token is required:
     GITHUB_TOKEN=$(gh auth token) python3 scripts/build_activity.py
@@ -26,7 +24,6 @@ from build_banner import AMBER, AMBER_DEEP, BG, INK, INK2, INK3, LINE, SURFACE2,
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "sections" / "activity.svg"
-OUT_INSIGHTS = ROOT / "assets" / "sections" / "insights.svg"
 W, PAD = 900, 56
 CELL, GAP = 11, 2.6
 LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
@@ -108,17 +105,25 @@ def build(cc: dict) -> str:
         fig_svg.append(f'<text class="num" x="{x:.1f}" y="{top + 60}">{num}</text>'
                        f'<text class="mono" x="{x:.1f}" y="{top + 80}">{escape(label)}</text>')
 
-    h = round(top + 112)
-    mono_text = "ACTIVITYLESSMOREMONWEDFRI" + "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC" + "".join(l for _, l in figs) + "0123456789"
-    faces = (font_face("Manrope", 800, "".join(n for n, _ in figs) + "0123456789,")
+    ins = build_insights(cc)
+    oy = round(top + 96)  # insights section starts here
+    gx2, gy2 = ins["glow"]
+    h = oy + ins["h"]
+    mono_text = ("ACTIVITYLESSMOREMONWEDFRI" + "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC"
+                 + "".join(l for _, l in figs) + "0123456789" + ins["m5"])
+    faces = (font_face("Manrope", 800, "".join(n for n, _ in figs) + "0123456789," + ins["d8"])
+             + font_face("Manrope", 600, ins["d6"])
              + font_face("JetBrainsMono", 500, mono_text))
     title = (f"GitHub activity for {USERNAME}: {total:,} contributions in the last year, "
-             f"{active} active days, busiest day {best['contributionCount']} contributions.")
+             f"{active} active days, busiest day {best['contributionCount']} contributions. " + ins["title"])
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" role="img" aria-labelledby="t">
 <title id="t">{escape(title)}</title>
 <defs>
-  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate({W + 40} {h}) scale(380 260)">
+  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate({W + 40} {oy}) scale(380 260)">
     <stop offset="0" stop-color="{AMBER_DEEP}" stop-opacity=".3"/><stop offset="1" stop-color="{AMBER_DEEP}" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate({gx2} {oy + gy2}) scale(220 180)">
+    <stop offset="0" stop-color="{AMBER_DEEP}" stop-opacity=".16"/><stop offset="1" stop-color="{AMBER_DEEP}" stop-opacity="0"/>
   </radialGradient>
   <clipPath id="card"><rect width="{W}" height="{h}" rx="22"/></clipPath>
 </defs>
@@ -127,10 +132,12 @@ def build(cc: dict) -> str:
   .label {{ font: 500 11px {M5}; fill: {INK3}; letter-spacing: .14em; }}
   .mono {{ font: 500 9.5px {M5}; fill: {INK3}; letter-spacing: .1em; }}
   .num {{ font: 800 30px {D8}; fill: {INK}; letter-spacing: -.03em; }}
+{ins["css"]}
 </style>
 <g clip-path="url(#card)">
   <rect width="{W}" height="{h}" fill="{BG}"/>
   <rect width="{W}" height="{h}" fill="url(#glow)"/>
+  <rect width="{W}" height="{h}" fill="url(#glow2)"/>
 </g>
 <rect x=".5" y=".5" width="{W - 1}" height="{h - 1}" rx="22" fill="none" stroke="{LINE}"/>
 <text class="label" x="{PAD}" y="48">ACTIVITY</text>
@@ -140,11 +147,13 @@ def build(cc: dict) -> str:
 {"".join(legend)}
 <line x1="{PAD}" y1="{ly + 30}" x2="{W - PAD}" y2="{ly + 30}" stroke="{LINE}"/>
 {"".join(fig_svg)}
+<g transform="translate(0 {oy})">{ins["body"]}</g>
 </svg>
 """
 
 
-def build_insights(cc: dict) -> str:
+def build_insights(cc: dict) -> dict:
+    """Overview and rhythm charts, in coordinates relative to their own section."""
     h, half = 364, W / 2
     cy = 212
 
@@ -213,54 +222,32 @@ def build_insights(cc: dict) -> str:
                     f'{" style=" + chr(34) + "fill:" + AMBER + chr(34) if hot else ""}>{names[i]}</text>')
     bars.append(f'<text class="peak" x="{rx}" y="{cy + 5}" text-anchor="middle">{share}%</text>')
 
-    caption_r = f"MOST ACTIVE ON {['MONDAYS','TUESDAYS','WEDNESDAYS','THURSDAYS','FRIDAYS','SATURDAYS','SUNDAYS'][peak_i]}"
-    mono = "ACTIVITY OVERVIEWWEEKLY RHYTHM" + "".join(names)
-    faces = (font_face("Manrope", 800, "0123456789%")
-             + font_face("Manrope", 600, "".join(n for n, _, _ in split) + "0123456789%")
-             + font_face("JetBrainsMono", 500, mono))
-    title = ("Activity overview, public repos: " + ", ".join(f"{n} {round(v / tot * 100)}%" for n, v, _ in split)
-             + f". Weekly rhythm: most active on {caption_r[15:].title()}, {share}% of contributions.")
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" role="img" aria-labelledby="t">
-<title id="t">{escape(title)}</title>
-<defs>
-  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate({rx} {cy}) scale(220 180)">
-    <stop offset="0" stop-color="{AMBER_DEEP}" stop-opacity=".16"/><stop offset="1" stop-color="{AMBER_DEEP}" stop-opacity="0"/>
-  </radialGradient>
-  <clipPath id="card"><rect width="{W}" height="{h}" rx="22"/></clipPath>
-</defs>
-<style>
-  {faces}
-  .label {{ font: 500 11px {M5}; fill: {INK3}; letter-spacing: .14em; }}
-  .day {{ font: 500 10px {M5}; fill: {INK2}; letter-spacing: .08em; }}
+    days_full = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"]
+    body = (f'<line x1="{PAD}" y1="14" x2="{W - PAD}" y2="14" stroke="{LINE}"/>'
+            f'<text class="label" x="{PAD}" y="48">ACTIVITY OVERVIEW</text>'
+            f'<text class="label" x="{half + 28}" y="48">WEEKLY RHYTHM</text>'
+            f'<line x1="{PAD}" y1="66" x2="{W - PAD}" y2="66" stroke="{LINE}"/>'
+            f'<line x1="{half}" y1="66" x2="{half}" y2="{h - 28}" stroke="{LINE}"/>'
+            + "".join(q) + "".join(bars))
+    css = f"""  .day {{ font: 500 10px {M5}; fill: {INK2}; letter-spacing: .08em; }}
   .qp {{ font: 800 15px {D8}; fill: {INK}; letter-spacing: -.02em; }}
   .qn {{ font: 600 11.5px {D6}; fill: {INK2}; }}
   .peak {{ font: 800 15px {D8}; fill: {INK}; letter-spacing: -.02em; }}
   .bar {{ stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw .7s cubic-bezier(.65,0,.35,1) forwards; }}
   @keyframes draw {{ to {{ stroke-dashoffset: 0 }} }}
   .grow {{ animation: grow .9s cubic-bezier(.34,1.4,.64,1) both; }}
-  @keyframes grow {{ from {{ transform: scale(0) }} to {{ transform: scale(1) }} }}
-</style>
-<g clip-path="url(#card)">
-  <rect width="{W}" height="{h}" fill="{BG}"/>
-  <rect width="{W}" height="{h}" fill="url(#glow)"/>
-</g>
-<rect x=".5" y=".5" width="{W - 1}" height="{h - 1}" rx="22" fill="none" stroke="{LINE}"/>
-<text class="label" x="{PAD}" y="48">ACTIVITY OVERVIEW</text>
-<text class="label" x="{half + 28}" y="48">WEEKLY RHYTHM</text>
-<line x1="{PAD}" y1="66" x2="{W - PAD}" y2="66" stroke="{LINE}"/>
-<line x1="{half}" y1="66" x2="{half}" y2="{h - 28}" stroke="{LINE}"/>
-{"".join(q)}
-{"".join(bars)}
-</svg>
-"""
+  @keyframes grow {{ from {{ transform: scale(0) }} to {{ transform: scale(1) }} }}"""
+    title = ("Activity overview, public repos: " + ", ".join(f"{n} {round(v / tot * 100)}%" for n, v, _ in split)
+             + f". Weekly rhythm: most active on {days_full[peak_i]}, {share}% of contributions.")
+    return {"body": body, "css": css, "h": h, "title": title, "glow": (rx, cy),
+            "d8": "0123456789%", "d6": "".join(n for n, _, _ in split) + "0123456789%",
+            "m5": "ACTIVITY OVERVIEWWEEKLY RHYTHM" + "".join(names)}
 
 
 def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    cc = fetch_data()
-    OUT.write_text(build(cc))
-    OUT_INSIGHTS.write_text(build_insights(cc))
-    print(f"wrote {OUT} and {OUT_INSIGHTS}")
+    OUT.write_text(build(fetch_data()))
+    print(f"wrote {OUT}")
 
 
 if __name__ == "__main__":

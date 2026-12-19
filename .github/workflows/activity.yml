@@ -26,6 +26,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/sections/activity.svg assets/sections/insights.svg
+          git add assets/sections/activity.svg
           git diff --cached --quiet || git commit -m "Refresh activity charts"
           git push

@@ -13,7 +13,7 @@ pip install pillow fonttools brotli        # one-time
 python3 scripts/build_banner.py            # writes assets/banner.svg and assets/links/*.svg
 python3 scripts/build_cta.py               # writes assets/cta.svg (closing call-to-action panel)
 python3 scripts/build_sections.py          # writes assets/sections/*.svg (intro, stack)
-GITHUB_TOKEN=$(gh auth token) python3 scripts/build_activity.py   # writes assets/sections/activity.svg and insights.svg
+GITHUB_TOKEN=$(gh auth token) python3 scripts/build_activity.py   # writes assets/sections/activity.svg (all three activity charts)
 ```
 
 Re-run the matching script after editing its constants, and commit the regenerated SVGs. The README references the committed files, not the scripts.
@@ -35,6 +35,6 @@ Re-run the matching script after editing its constants, and commit the regenerat
 - **Theme.** "After Dark": near-black `#0c0c0f`, warm ink `#f3eee7`, amber accent `#fc6a4f` with `#fb411e` for glows. The tokens mirror the CSS variables on aneeshlalwani.me. Type is Manrope for display text and JetBrains Mono for small labels. The source design system lives outside this repo, in the user's portfolio project.
 - **README direction.** Founder-led and voice-first, not template-like.
   - The banner opens the page and `assets/cta.svg` closes it.
-  - In between are full-width themed panels from `build_sections.py`: intro and stack, with the activity charts from `build_activity.py` between them: a contribution heatmap, then `insights.svg` with the 4-axis activity overview (public repos only, log scale, real percentages as labels, at the user's request) and the weekly rhythm radial (monochrome simple-icons logos, cached in gitignored `scripts/.icons/`). Each `<img>` alt text carries the panel's full text; keep it in sync with the copy.
+  - In between are full-width themed panels from `build_sections.py`: intro and stack, with the activity charts from `build_activity.py` between them: one card holding a contribution heatmap, then the 4-axis activity overview (public repos only, log scale, real percentages as labels, at the user's request) and the weekly rhythm radial (monochrome simple-icons logos, cached in gitignored `scripts/.icons/`). Each `<img>` alt text carries the panel's full text; keep it in sync with the copy.
   - Avoid card grids, logo walls, streaks and snakes. The user rejected these as generic. Hosted stats widgets and trophies are out: their public servers are unreliable and the profile's star and follower counts are low. The contribution heatmap is built here instead.
 - **Copy tone.** Professional and outcome-focused (time saved, less manual work). Avoid buzzy AI-slop phrasing. Don't mention the user's employer.
