@@ -1,7 +1,8 @@
 <div align="center">
 
-<img src="assets/banner.svg" width="100%" alt="Aneesh Lalwani, AI Native Full Stack Developer and AI &amp; Automation Engineer." />
-
+<p>
+  <img src="assets/banner.svg" width="100%" alt="Aneesh Lalwani, AI Native Full Stack Developer and AI &amp; Automation Engineer." />
+</p>
 
 <p>
   <a href="https://aneeshlalwani.me"><img src="assets/links/website.svg" height="34" alt="Website: aneeshlalwani.me" /></a>&nbsp;
