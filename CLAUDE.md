@@ -9,7 +9,7 @@ This is Aneesh Lalwani's GitHub profile repo: the special repo named after the u
 ## Commands
 
 ```bash
-pip install pillow fonttools brotli        # one-time
+pip install fonttools brotli                # one-time
 python3 scripts/build_banner.py            # writes assets/banner.svg and assets/links/*.svg
 python3 scripts/build_cta.py               # writes assets/cta.svg (closing call-to-action panel)
 python3 scripts/build_sections.py          # writes assets/sections/*.svg (intro, stack)
@@ -20,7 +20,7 @@ Re-run the matching script after editing its constants, and commit the regenerat
 
 ## How the SVGs are built and why
 
-- **Everything must be self-contained.** GitHub serves README images through its camo proxy, which blocks external resources inside SVGs. Fonts and the avatar are therefore embedded as base64 data URIs. Never reference external URLs, web fonts or `<image href="http…">` inside a generated SVG.
+- **Everything must be self-contained.** GitHub serves README images through its camo proxy, which blocks external resources inside SVGs. Fonts are therefore embedded as base64 data URIs. Never reference external URLs, web fonts or `<image href="http…">` inside a generated SVG.
 - **Fonts.**
   - `font_face(family, weight, text)` in `build_banner.py` downloads the variable TTF (Manrope or JetBrains Mono) into `scripts/.fonts/`, which is gitignored.
   - It then instances the requested weight, subsets it to only the characters in `text`, and emits a woff2 `@font-face` named `'<Family><weight>'`, e.g. `'Manrope800'`.

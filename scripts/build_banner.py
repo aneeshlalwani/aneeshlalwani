@@ -2,21 +2,18 @@
 """Build assets/banner.svg, the profile header card, in the After Dark theme.
 
 GitHub serves README images through a proxy that blocks external resources
-inside SVGs, so the avatar and the fonts (Manrope, JetBrains Mono) are embedded
-as base64 data URIs. Fonts are subset to the glyphs actually used.
+inside SVGs, so the fonts (Manrope, JetBrains Mono) are embedded as base64
+data URIs. Fonts are subset to the glyphs actually used.
 
 Usage:
-    python3 scripts/build_banner.py [--avatar path/to/avatar.jpg]
-Without --avatar, assets/avatar.jpg is used (or the GitHub avatar if missing).
-Needs: pip install pillow fonttools brotli
+    python3 scripts/build_banner.py
+Needs: pip install fonttools brotli
 """
 from __future__ import annotations
 
-import argparse
 import base64
 import functools
 import io
-import json
 import urllib.request
 from html import escape
 from pathlib import Path
@@ -24,7 +21,6 @@ from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
-from PIL import Image
 
 USERNAME = "aneeshlalwani"
 NAME = "Aneesh Lalwani"
@@ -76,15 +72,6 @@ def font_face(family: str, weight: int, text: str) -> str:
             f"src:url(data:font/woff2;base64,{data}) format('woff2');}}")
 
 
-def avatar_data_uri(path: str | None, avatar_url: str) -> str:
-    local = Path(path) if path else ROOT / "assets" / "avatar.jpg"
-    raw = local.read_bytes() if local.exists() else fetch(f"{avatar_url}&s=240")
-    img = Image.open(io.BytesIO(raw)).convert("RGB").resize((220, 220), Image.LANCZOS)
-    buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=85, optimize=True)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
 @functools.lru_cache(maxsize=None)
 def _metrics(family: str, weight: int):
     font = instancer.instantiateVariableFont(TTFont(FONT_CACHE / f"{family}.ttf"), {"wght": weight})
@@ -98,36 +85,43 @@ def text_width(family: str, weight: int, text: str, size: float, tracking_em: fl
     return units / upm * size + tracking_em * size * len(text)
 
 
-def typing_titles(x: float, y: float) -> str:
-    """Each title is revealed by a growing clip (typing), held, then erased; a caret follows the edge."""
+def typing_titles(cx: float, y: float) -> str:
+    """Each title is centred on cx, revealed by a growing clip (typing), held, then erased.
+    A caret follows the typing edge."""
     n, total = len(TITLES), TITLE_SECONDS * len(TITLES)
     widths = [text_width("Manrope", 600, t, TITLE_SIZE, -0.02) for t in TITLES]
-    out, caret_kt, caret_v = [], [0.0], [0.0]
+    out, caret_kt, caret_v = [], [0.0], [cx - widths[0] / 2]
     for i, (title, w) in enumerate(zip(TITLES, widths)):
+        x = cx - w / 2
         a = i / n
         span = 1 / n
         typed, hold, erased = a + span * .35, a + span * .8, a + span * .92
         kt = sorted({0.0, a, typed, hold, erased, 1.0})
         val = {0.0: 0, a: 0, typed: w, hold: w, erased: 0, 1.0: 0}
         out.append(
-            f'<clipPath id="tc{i}"><rect x="{x}" y="{y - 22}" width="0" height="30">'
+            f'<clipPath id="tc{i}"><rect x="{x:.1f}" y="{y - 22}" width="0" height="30">'
             f'<animate attributeName="width" dur="{total}s" repeatCount="indefinite" '
             f'keyTimes="{";".join(f"{k:.4f}" for k in kt)}" values="{";".join(f"{val[k]:.1f}" for k in kt)}"/>'
             f'</rect></clipPath>'
-            f'<text class="title" x="{x}" y="{y}" clip-path="url(#tc{i})">{escape(title)}</text>'
+            f'<text class="title" x="{x:.1f}" y="{y}" clip-path="url(#tc{i})">{escape(title)}</text>'
         )
-        for k, v in ((typed, w), (hold, w), (erased, 0), (a + span, 0)):
+        nxt = cx - widths[(i + 1) % n] / 2
+        # caret: start of this title, typed edge, hold, erased, then jump to the next title's start
+        for k, v in ((typed, x + w), (hold, x + w), (erased, x), (min(a + span, 1.0) - 1e-4, x), (min(a + span, 1.0), nxt)):
             caret_kt.append(min(k, 1.0))
             caret_v.append(v)
+    if caret_kt[-1] < 1.0:
+        caret_kt.append(1.0)
+        caret_v.append(caret_v[-1])
     out.append(
-        f'<rect class="caret" x="{x + 2}" y="{y - 16}" width="2" height="20" fill="{AMBER}">'
+        f'<rect class="caret" x="2" y="{y - 16}" width="2" height="20" fill="{AMBER}">'
         f'<animateTransform attributeName="transform" type="translate" dur="{total}s" repeatCount="indefinite" '
         f'keyTimes="{";".join(f"{k:.4f}" for k in caret_kt)}" values="{";".join(f"{v:.1f} 0" for v in caret_v)}"/></rect>'
     )
     return "".join(out)
 
 
-def build(avatar: str) -> str:
+def build() -> str:
     # Text set per font, for subsetting.
     display_800 = NAME
     display_600 = "".join(TITLES)
@@ -148,15 +142,11 @@ def build(avatar: str) -> str:
   <radialGradient id="glowB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(880 -20) scale(300 200)">
     <stop offset="0" stop-color="{AMBER_DEEP}" stop-opacity=".28"/><stop offset="1" stop-color="{AMBER_DEEP}" stop-opacity="0"/>
   </radialGradient>
-  <radialGradient id="rim" cx=".5" cy=".5" r=".5">
-    <stop offset=".74" stop-color="{AMBER_DEEP}" stop-opacity=".32"/><stop offset="1" stop-color="{AMBER_DEEP}" stop-opacity="0"/>
-  </radialGradient>
   <filter id="grain" x="0" y="0" width="100%" height="100%">
     <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>
     <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/>
   </filter>
   <clipPath id="card"><rect width="{W}" height="{H}" rx="22"/></clipPath>
-  <clipPath id="av"><circle cx="112" cy="104" r="54"/></clipPath>
 </defs>
 <style>
   {faces}
@@ -167,8 +157,6 @@ def build(avatar: str) -> str:
   @keyframes blink {{ 50% {{ opacity: 0 }} }}
   .breathe {{ animation: breathe 7s cubic-bezier(.65,0,.35,1) infinite alternate; }}
   @keyframes breathe {{ from {{ opacity: .7 }} to {{ opacity: 1 }} }}
-  .orbit {{ transform-origin: 112px 104px; animation: spin 14s linear infinite; }}
-  @keyframes spin {{ to {{ transform: rotate(360deg) }} }}
 </style>
 <g clip-path="url(#card)">
   <rect width="{W}" height="{H}" fill="{BG}"/>
@@ -178,14 +166,10 @@ def build(avatar: str) -> str:
 </g>
 <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="22" fill="none" stroke="{LINE}"/>
 
-<circle cx="112" cy="104" r="76" fill="url(#rim)" class="breathe"/>
-<image href="{avatar}" x="58" y="50" width="108" height="108" clip-path="url(#av)" preserveAspectRatio="xMidYMid slice"/>
-<circle cx="112" cy="104" r="62" fill="none" stroke="{LINE2}"/>
-<g class="orbit"><path d="M112 42 A62 62 0 0 1 166 135" fill="none" stroke="{AMBER}" stroke-width="1.6" stroke-linecap="round"/><circle cx="166" cy="135" r="4" fill="{AMBER}"/></g>
 
-<text class="greet" x="204" y="72">{escape(GREETING)}</text>
-<text class="name" x="200" y="126">{NAME}</text>
-{typing_titles(204, 162)}
+<text class="greet" x="{W / 2}" y="72" text-anchor="middle">{escape(GREETING)}</text>
+<text class="name" x="{W / 2}" y="126" text-anchor="middle">{NAME}</text>
+{typing_titles(W / 2, 162)}
 </svg>
 """
 
@@ -242,11 +226,7 @@ def build_links() -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--avatar", help="local avatar image; default downloads the GitHub avatar")
-    args = ap.parse_args()
-    user = json.loads(fetch(f"https://api.github.com/users/{USERNAME}"))
-    svg = build(avatar_data_uri(args.avatar, user["avatar_url"]))
+    svg = build()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(svg)
     print(f"wrote {OUT} ({len(svg) // 1024} KB)")
