@@ -20,7 +20,7 @@ BUTTON = "Book a call"
 
 
 def build() -> str:
-    faces = (font_face("Manrope", 800, LINE_1 + LINE_2)
+    faces = (font_face("Manrope", 800, LINE_1 + " " + LINE_2)
              + font_face("Manrope", 700, BUTTON))
     D8, D7 = "'Manrope800',sans-serif", "'Manrope700',sans-serif"
     bw, bh = round(text_width("Manrope", 700, BUTTON, 17) + 74), 54
@@ -64,8 +64,7 @@ def build() -> str:
 </g>
 <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="22" fill="none" stroke="{LINE}"/>
 
-<text class="h" x="56" y="74" fill="{INK}">{escape(LINE_1)}</text>
-<text class="h" x="56" y="114" fill="{AMBER}">{escape(LINE_2)}</text>
+<text class="h" x="56" y="{H / 2 + 13}"><tspan fill="{INK}">{escape(LINE_1)}</tspan> <tspan fill="{AMBER}">{escape(LINE_2)}</tspan></text>
 
 <rect x="{bx}" y="{by + 10}" width="{bw}" height="{bh}" rx="14" fill="{AMBER_DEEP}" opacity=".55" filter="url(#shadow)"/>
 <rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="14" fill="{AMBER}"/>
