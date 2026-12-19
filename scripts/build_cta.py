@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 W, H = 900, 160
 
 # TODO: placeholder copy, replace with real details.
-LINE_1 = "Have an idea?"
-LINE_2 = "Let's talk."
+LINE_1 = "Come say,"
+LINE_2 = "hello."
 BUTTON = "Book a call"
 
 
