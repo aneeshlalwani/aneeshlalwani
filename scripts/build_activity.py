@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build assets/sections/activity.svg, one card with three charts from last year's contributions:
-a contribution heatmap with three figures, then the activity overview (four axes, like GitHub's
+a contribution heatmap, then the activity overview (four axes, like GitHub's
 own chart) on the left and the weekly rhythm (contributions by weekday) on the right.
 
 Data comes from the GitHub GraphQL API, so a token is required:
@@ -58,10 +58,6 @@ def fetch_data() -> dict:
 def build(cc: dict) -> str:
     cal = cc["contributionCalendar"]
     weeks = cal["weeks"]
-    days = [d for w in weeks for d in w["contributionDays"]]
-    total = cal["totalContributions"]
-    active = sum(1 for d in days if d["contributionCount"])
-    best = max(days, key=lambda d: d["contributionCount"])
 
     # Heatmap
     step = CELL + GAP
@@ -89,33 +85,15 @@ def build(cc: dict) -> str:
                       f'fill="{LEVEL_FILL[lv]}" fill-opacity="{LEVEL_OPACITY[lv]}"/>')
     legend.append(f'<text class="mono" x="{W - PAD}" y="{ly + 9}" text-anchor="end">MORE</text>')
 
-    # Figures under the heatmap
-    top = ly + 30
-    figs = [
-        (f"{total:,}", "CONTRIBUTIONS IN THE LAST YEAR"),
-        (f"{active}", "ACTIVE DAYS"),
-        (f"{best['contributionCount']}", f"BUSIEST DAY · {date.fromisoformat(best['date']).strftime('%d %b %Y').upper()}"),
-    ]
-    col = (W - 2 * PAD) / len(figs)
-    fig_svg = []
-    for i, (num, label) in enumerate(figs):
-        x = PAD + i * col
-        if i:
-            fig_svg.append(f'<line x1="{x - 24:.1f}" y1="{top + 26}" x2="{x - 24:.1f}" y2="{top + 82}" stroke="{LINE}"/>')
-        fig_svg.append(f'<text class="num" x="{x:.1f}" y="{top + 60}">{num}</text>'
-                       f'<text class="mono" x="{x:.1f}" y="{top + 80}">{escape(label)}</text>')
-
     ins = build_insights(cc)
-    oy = round(top + 96)  # insights section starts here
+    oy = round(ly + 16)  # insights section starts here
     gx2, gy2 = ins["glow"]
     h = oy + ins["h"]
-    mono_text = ("ACTIVITYLESSMOREMONWEDFRI" + "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC"
-                 + "".join(l for _, l in figs) + "0123456789" + ins["m5"])
-    faces = (font_face("Manrope", 800, "".join(n for n, _ in figs) + "0123456789," + ins["d8"])
+    mono_text = "ACTIVITYLESSMOREMONWEDFRI" + "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC" + ins["m5"]
+    faces = (font_face("Manrope", 800, ins["d8"])
              + font_face("Manrope", 600, ins["d6"])
              + font_face("JetBrainsMono", 500, mono_text))
-    title = (f"GitHub activity for {USERNAME}: {total:,} contributions in the last year, "
-             f"{active} active days, busiest day {best['contributionCount']} contributions. " + ins["title"])
+    title = f"GitHub activity for {USERNAME}: contribution heatmap for the last year. " + ins["title"]
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" role="img" aria-labelledby="t">
 <title id="t">{escape(title)}</title>
 <defs>
@@ -131,7 +109,6 @@ def build(cc: dict) -> str:
   {faces}
   .label {{ font: 500 11px {M5}; fill: {INK3}; letter-spacing: .14em; }}
   .mono {{ font: 500 9.5px {M5}; fill: {INK3}; letter-spacing: .1em; }}
-  .num {{ font: 800 30px {D8}; fill: {INK}; letter-spacing: -.03em; }}
 {ins["css"]}
 </style>
 <g clip-path="url(#card)">
@@ -145,8 +122,6 @@ def build(cc: dict) -> str:
 {"".join(months)}
 {"".join(cells)}
 {"".join(legend)}
-<line x1="{PAD}" y1="{ly + 30}" x2="{W - PAD}" y2="{ly + 30}" stroke="{LINE}"/>
-{"".join(fig_svg)}
 <g transform="translate(0 {oy})">{ins["body"]}</g>
 </svg>
 """
